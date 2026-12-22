@@ -19,6 +19,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid 
 </style></head><body>
 <header><h1>Class 9 Board Test — Computer Science</h1><p>4 Questions × 5 Marks = 20 Marks &nbsp;|&nbsp; Reliance English Secondary School</p></header>
 <main>
+<p class="small" id="centralBanner" style="text-align:center;font-weight:600">☁️ Answer + marks central database ma save huncha — teacher le Excel / Print-PDF download garna sakchha.</p>
 <div class="tabs">
 <button id="tabStudent" class="on" onclick="showTab('student')">🧑‍🎓 Student Test</button>
 <button id="tabTeacher" onclick="showTab('teacher')">👨‍🏫 Teacher / Results / Excel</button>
@@ -46,6 +47,20 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid 
 </section>
 
 <section id="teacher" class="hide">
+<div class="card" id="centralCard" style="border:2px solid #b45309">
+<h2>☁️ Central Database — Sabai Student ko Answer + Marks (Teacher Only)</h2>
+<p class="small">Student le jun device bata submit gare pani answer + marks <b>central database</b> ma save huncha. Teacher login garera yaha bata sabai herna, marks change garna, <b>Excel download</b> ra <b>Print / PDF</b> garna milchha. Login password project portal kai admin password ho.</p>
+<label>Teacher Email</label><input id="boardEmail" value="karkimadan48@gmail.com">
+<label>Teacher Password</label><input id="boardPw" type="password" placeholder="Admin password lekha" onkeydown="if(event.key==='Enter')boardLogin()">
+<button onclick="boardLogin()">🔐 Login &amp; Load Central Results</button>
+<button class="alt" onclick="loadCentral()">🔄 Refresh Central</button>
+<button onclick="centralExcel()">⬇ Central Excel (.xlsx)</button>
+<button class="alt" onclick="centralPrint()">🖨 Print / Save PDF (sabai answer)</button>
+<p class="small" id="centralMsg"></p>
+<div style="overflow:auto"><table id="centralTable"></table></div>
+<div id="centralAnswers"></div>
+</div>
+
 <div class="card">
 <h2>Add Students One by One</h2>
 <label>Student Name</label><input id="newName" placeholder="Student name lekha" onkeydown="if(event.key==='Enter')addStudent()">
@@ -61,7 +76,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid 
 </div>
 <div class="card">
 <h2>All Students Result</h2>
-<p class="small">Marks auto-check (keyword) bata aauchha — teacher le table ma marks change garna milchha, total auto update hunchha. Data yahi browser/device ma save hunchha, test sakiepachhi Excel download gara.</p>
+<p class="small">Marks auto-check (keyword) bata aauchha — teacher le table ma marks change garna milchha, total auto update hunchha. Answer + marks central database ma save huncha. Teacher login (mathi) bata Excel / Print-PDF download gara. Local copy pani yahi device ma baschha.</p>
 <div style="overflow:auto"><table id="resTable"></table></div>
 <button onclick="downloadExcel()">⬇ Download Excel (.xlsx)</button>
 <button class="alt" onclick="downloadCSV()">⬇ Download CSV</button>
@@ -153,7 +168,7 @@ function showTab(t){$('student').classList.toggle('hide',t!=='student');$('teach
  $('tabStudent').classList.toggle('on',t==='student');$('tabTeacher').classList.toggle('on',t==='teacher');if(t==='teacher')renderResults();}
 
 
-function doneRolls(){return new Set(results.map(r=>r.roll));}
+function doneRolls(){return new Set([...results.map(r=>r.roll),...(typeof centralDoneKeys!=='undefined'?[...centralDoneKeys]:[]).filter(k=>k.startsWith('Nagarkoti|')).map(k=>+k.split('|')[1])]);}
 function renderQueue(){
  students.sort(byRoll);
  const done=doneRolls();
@@ -223,7 +238,7 @@ function submitTest(){
  const total=marks.reduce((a,b)=>a+b,0);
  const rec={roll:current.roll,name:current.name,date:new Date().toLocaleString(),
    q:current.qs.map(x=>x.q),a:answers,m:marks,total,time:Math.floor(seconds/60)+'m '+(seconds%60)+'s'};
- results.push(rec);saveAll();renderQueue();
+ results.push(rec);saveAll();renderQueue();centralSubmit(rec,'Nagarkoti');
  $('testCard').classList.add('hide');$('doneCard').classList.remove('hide');
  $('doneCard').innerHTML=`<h2>✅ Submitted!</h2><p><b>Roll ${rec.roll} — ${rec.name}</b></p>
  <p>Auto-check marks: Q1 ${marks[0]}/5, Q2 ${marks[1]}/5, Q3 ${marks[2]}/5, Q4 ${marks[3]}/5</p>
@@ -275,4 +290,116 @@ function downloadCSV(){
  a.download='Class9-Board-Test-Results.csv';a.click();
 }
 saveAll();refreshNames();renderQueue();
+
+// ===== Central database sync (answers + marks save centrally) =====
+const BOARD_API='https://driveverse-server.onrender.com';
+const BOARD_CLS='9';
+let centralEntries=[],centralDoneKeys=new Set();
+const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function centralMsg(t){const e=$('centralMsg');if(e)e.textContent=t;const b=$('centralBanner');if(b)b.textContent=t;}
+async function boardFetch(path,opts){const r=await fetch(BOARD_API+path,opts);let j={};try{j=await r.json()}catch(e){}return[r.status,j];}
+function boardPayload(rec,section,source){return{cls:BOARD_CLS,section,roll:rec.roll,name:rec.name,q:rec.q,a:rec.a,m:rec.m,date:rec.date,time:rec.time,source:source||'live'};}
+async function boardPost(payload){const[s,j]=await boardFetch('/portal/board/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(s!==200||!j.ok)throw new Error(j.error||('HTTP '+s));return j;}
+function pendingList(){try{return JSON.parse(localStorage.getItem('board_pending_'+BOARD_CLS)||'[]')}catch(e){return[]}}
+function setPending(l){localStorage.setItem('board_pending_'+BOARD_CLS,JSON.stringify(l));}
+async function centralSubmit(rec,section){
+ const payload=boardPayload(rec,section,'live');
+ const note=document.createElement('p');note.className='small';note.textContent='☁️ Central database ma save gardai... (server suteko bhaye 30-60 sec lagna sakchha)';
+ setTimeout(()=>{const d=$('doneCard');if(d&&!d.classList.contains('hide'))d.appendChild(note);},50);
+ try{await boardPost(payload);note.innerHTML='☁️ <b>Central database ma save bhayo ✔</b> Teacher le jun device bata pani herna/download garna sakchha.';
+  centralDoneKeys.add(section+'|'+rec.roll);renderQueue();}
+ catch(e){const l=pendingList();l.push(payload);setPending(l);
+  note.innerHTML='⚠️ Net/server problem — answer yahi device ma save chha, net aayepachhi auto central pathauchha. Page feri kholda pani retry huncha.';}
+}
+async function flushPending(){let l=pendingList();if(!l.length)return;const keep=[];
+ for(const p of l){try{await boardPost(p);}catch(e){keep.push(p);}}setPending(keep);}
+async function importLocalResults(){
+ // Old local-only results: this device ma bhako purano answer auto central upload (duplicate server le rokchha).
+ const items=results.map(rec=>({section:'Nagarkoti',rec}));let sent=0;
+ for(const it of items){try{const j=await boardPost(boardPayload(it.rec,it.section,'import-local'));if(!j.duplicate)sent++;}catch(e){
+   const l=pendingList();const p=boardPayload(it.rec,it.section,'import-local');
+   if(!l.some(x=>JSON.stringify(x)===JSON.stringify(p))){l.push(p);setPending(l);}}}
+ if(items.length)centralMsg('☁️ Purano local result check bhayo: '+items.length+' record central ma pathaiyo ('+sent+' naya). Aba sabai central ma chha.');
+}
+async function refreshCentralStatus(){try{const[s,j]=await boardFetch('/portal/board/status?cls='+BOARD_CLS);
+ if(s===200&&j.ok){/* doneRolls merged via loadCentral/login or status per section below */}}catch(e){}}
+async function initCentral(){await flushPending();await importLocalResults();
+ try{const secs=['Nagarkoti'];for(const section of secs){const[s,j]=await boardFetch('/portal/board/status?cls='+BOARD_CLS+'&section='+encodeURIComponent(section));
+  if(s===200&&j.ok)(j.doneRolls||[]).forEach(r=>centralDoneKeys.add(section+'|'+r));}renderQueue();}catch(e){}}
+async function boardLogin(){
+ const email=$('boardEmail').value.trim(),pw=$('boardPw').value;
+ if(!pw){alert('Password lekha');return;}
+ centralMsg('☁️ Login gardai... server suteko bhaye 30-60 sec lagna sakchha, parkha hai.');
+ try{const[s,j]=await boardFetch('/portal/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
+  if(s!==200||!j.token){centralMsg('❌ Login bhayena: '+(j.error||s));return;}
+  sessionStorage.setItem('board_token',j.token);$('boardPw').value='';await loadCentral();}
+ catch(e){centralMsg('❌ Server pugena, feri try gara.');}
+}
+async function loadCentral(){
+ const tok=sessionStorage.getItem('board_token');
+ if(!tok){centralMsg('Pahila teacher login gara hai.');return;}
+ centralMsg('☁️ Central result load gardai...');
+ try{const[s,j]=await boardFetch('/portal/admin/board/entries?cls='+BOARD_CLS,{headers:{Authorization:'Bearer '+tok}});
+  if(s===401){sessionStorage.removeItem('board_token');centralMsg('❌ Login sakiyo, feri login gara.');return;}
+  if(s!==200||!j.ok){centralMsg('❌ Load bhayena: '+(j.error||s));return;}
+  centralEntries=j.entries||[];centralEntries.forEach(e=>centralDoneKeys.add(e.section+'|'+e.roll));
+  renderCentral();renderQueue();
+  centralMsg('✅ Central database bata '+centralEntries.length+' submission load bhayo. Excel / Print-PDF download garna milchha.');}
+ catch(e){centralMsg('❌ Server pugena, feri try gara.');}
+}
+function renderCentral(){
+ const t=$('centralTable');if(!t)return;
+ if(!centralEntries.length){t.innerHTML='<tr><td>Central ma ahile submission chhaina.</td></tr>';$('centralAnswers').innerHTML='';return;}
+ t.innerHTML='<tr><th>S.N.</th><th>Section</th><th>Roll</th><th>Name</th><th>Q1/5</th><th>Q2/5</th><th>Q3/5</th><th>Q4/5</th><th>Total/20</th><th>Date</th><th></th></tr>'+
+ centralEntries.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+escH(r.section)+'</td><td>'+r.roll+'</td><td>'+escH(r.name)+'</td>'+
+  r.m.map((m,j)=>'<td><input type="number" min="0" max="5" value="'+m+'" style="width:52px;padding:4px" onchange="editCentralMark(\''+r.id+'\','+j+',this.value)"></td>').join('')+
+  '<td><b>'+r.total+'</b></td><td>'+escH(r.date)+'</td><td><button class="warn" style="padding:4px 8px" onclick="delCentral(\''+r.id+'\')">✕</button></td></tr>').join('');
+ $('centralAnswers').innerHTML='<h3>Student le lekheko Answer haru</h3>'+centralEntries.map(r=>
+  '<details style="border:1px solid #dde3e8;border-radius:8px;padding:10px;margin:8px 0"><summary><b>'+escH(r.section)+' | Roll '+r.roll+' — '+escH(r.name)+' | Total '+r.total+'/20</b></summary>'+
+  r.q.map((q,j)=>'<p><b>Q'+(j+1)+' ('+r.m[j]+'/5):</b> '+escH(q)+'</p><p style="background:#f8fafc;padding:10px;border-radius:8px;white-space:pre-wrap">'+escH(r.a[j]||'(answer lekhena)')+'</p>').join('')+'</details>').join('');
+}
+async function editCentralMark(id,j,v){
+ const tok=sessionStorage.getItem('board_token');if(!tok)return;
+ try{const[s,r]=await boardFetch('/portal/admin/board/update-marks',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({id,j,value:+v||0})});
+  if(s===200&&r.ok){const e=centralEntries.find(x=>x.id===id);if(e){e.m=r.entry.m;e.total=r.entry.total;}renderCentral();centralMsg('✅ Marks central ma save bhayo.');}
+  else centralMsg('❌ Marks save bhayena: '+(r.error||s));}
+ catch(e){centralMsg('❌ Server pugena, marks save bhayena.');}
+}
+async function delCentral(id){
+ if(!confirm('Yo central submission delete garne?'))return;
+ const tok=sessionStorage.getItem('board_token');if(!tok)return;
+ try{const[s,r]=await boardFetch('/portal/admin/board/delete',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({id})});
+  if(s===200){centralEntries=centralEntries.filter(x=>x.id!==id);renderCentral();centralMsg('🗑 Central submission delete bhayo.');}}
+ catch(e){centralMsg('❌ Server pugena.');}
+}
+function centralRows(list){return list.map((r,i)=>({'S.N.':i+1,'Section':r.section,'Roll Number':r.roll,'Student Name':r.name,
+ 'Q1 Question':r.q[0],'Q1 Answer':r.a[0],'Q1 Marks (5)':r.m[0],'Q2 Question':r.q[1],'Q2 Answer':r.a[1],'Q2 Marks (5)':r.m[1],
+ 'Q3 Question':r.q[2],'Q3 Answer':r.a[2],'Q3 Marks (5)':r.m[2],'Q4 Question':r.q[3],'Q4 Answer':r.a[3],'Q4 Marks (5)':r.m[3],
+ 'Total Marks (20)':r.total,'Time Taken':r.time,'Date':r.date}));}
+function centralExcel(){
+ if(!centralEntries.length){alert('Pahila teacher login garera central result load gara');return;}
+ if(!window.XLSX){alert('Excel library load bhaena');return;}
+ const wb=XLSX.utils.book_new();const secs=[...new Set(centralEntries.map(e=>e.section))];
+ secs.forEach(sec=>{const list=centralEntries.filter(e=>e.section===sec);
+  const ws=XLSX.utils.json_to_sheet(centralRows(list));
+  ws['!cols']=[{wch:6},{wch:14},{wch:12},{wch:24},{wch:40},{wch:40},{wch:11},{wch:40},{wch:40},{wch:11},{wch:40},{wch:40},{wch:11},{wch:40},{wch:40},{wch:11},{wch:14},{wch:11},{wch:20}];
+  XLSX.utils.book_append_sheet(wb,ws,sec.slice(0,31));});
+ XLSX.writeFile(wb,'Class'+BOARD_CLS+'-Board-Test-Central-Results.xlsx');
+}
+function centralPrint(){
+ if(!centralEntries.length){alert('Pahila teacher login garera central result load gara');return;}
+ const w=window.open('','_blank');if(!w){alert('Popup allow gara hai');return;}
+ const body=centralEntries.map(r=>'<div style="page-break-inside:avoid;border:1px solid #999;padding:14px;margin:14px 0">'+
+  '<h2>Class '+BOARD_CLS+' — '+escH(r.section)+' | Roll '+r.roll+' — '+escH(r.name)+'</h2>'+
+  '<p><b>Total: '+r.total+' / 20</b> &nbsp;|&nbsp; Date: '+escH(r.date)+' &nbsp;|&nbsp; Time: '+escH(r.time)+'</p>'+
+  r.q.map((q,j)=>'<p><b>Q'+(j+1)+' ('+r.m[j]+'/5):</b> '+escH(q)+'</p><p style="white-space:pre-wrap;background:#f4f4f4;padding:10px">'+escH(r.a[j]||'(answer lekhena)')+'</p>').join('')+'</div>').join('');
+ w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Class '+BOARD_CLS+' Board Test — Student Answers</title>'+
+  '<style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{text-align:center}@media print{button{display:none}}</style></head><body>'+
+  '<h1>Class '+BOARD_CLS+' Board Test — Student Answers &amp; Marks</h1><p style="text-align:center">Reliance English Secondary School | 4 Questions × 5 = 20 Marks</p>'+
+  '<p style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:16px">🖨 Print / Save as PDF</button></p>'+body+'</body></html>');
+ w.document.close();w.focus();
+}
+window.addEventListener('online',flushPending);
+setTimeout(initCentral,600);
+
 </script></body></html>
