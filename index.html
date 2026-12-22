@@ -301,7 +301,23 @@ const BOARD_CLS='9';
 let centralEntries=[],centralDoneKeys=new Set();
 const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function centralMsg(t){const e=$('centralMsg');if(e)e.textContent=t;const b=$('centralBanner');if(b)b.textContent=t;}
-async function boardFetch(path,opts){const r=await fetch(BOARD_API+path,opts);let j={};try{j=await r.json()}catch(e){}return[r.status,j];}
+const boardSleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function boardWake(){try{const c=new AbortController();const t=setTimeout(()=>c.abort(),60000);await fetch(BOARD_API+'/portal/health',{signal:c.signal,cache:'no-store'});clearTimeout(t);}catch(e){}}
+async function boardFetch(path,opts){
+ let lastErr;
+ for(let attempt=1;attempt<=4;attempt++){
+  try{
+   const c=new AbortController();const t=setTimeout(()=>c.abort(),45000);
+   const r=await fetch(BOARD_API+path,Object.assign({},opts||{},{signal:c.signal}));
+   clearTimeout(t);let j={};try{j=await r.json()}catch(e){}
+   return[r.status,j];
+  }catch(e){
+   lastErr=e;
+   if(attempt<4){centralMsg('☁️ Server wake gardai... try '+attempt+'/4, parkha hai (30-60 sec lagna sakchha).');await boardWake();await boardSleep(attempt*3000);}
+  }
+ }
+ throw lastErr||new Error('server_unreachable');
+}
 function boardPayload(rec,section,source){return{cls:BOARD_CLS,section,roll:rec.roll,name:rec.name,q:rec.q,a:rec.a,m:rec.m,date:rec.date,time:rec.time,source:source||'live'};}
 async function boardPost(payload){const[s,j]=await boardFetch('/portal/board/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(s!==200||!j.ok)throw new Error(j.error||('HTTP '+s));return j;}
 function pendingList(){try{return JSON.parse(localStorage.getItem('board_pending_'+BOARD_CLS)||'[]')}catch(e){return[]}}
@@ -319,11 +335,11 @@ async function flushPending(){let l=pendingList();if(!l.length)return;const keep
  for(const p of l){try{await boardPost(p);}catch(e){keep.push(p);}}setPending(keep);}
 async function importLocalResults(){
  // Old local-only results: this device ma bhako purano answer auto central upload (duplicate server le rokchha).
- const items=results.map(rec=>({section:'Nagarkoti',rec}));let sent=0;
- for(const it of items){try{const j=await boardPost(boardPayload(it.rec,it.section,'import-local'));if(!j.duplicate)sent++;}catch(e){
+ const items=results.map(rec=>({section:'Nagarkoti',rec}));let sent=0,failed=0;
+ for(const it of items){try{const j=await boardPost(boardPayload(it.rec,it.section,'import-local'));if(!j.duplicate)sent++;}catch(e){failed++;
    const l=pendingList();const p=boardPayload(it.rec,it.section,'import-local');
    if(!l.some(x=>JSON.stringify(x)===JSON.stringify(p))){l.push(p);setPending(l);}}}
- if(items.length)centralMsg('☁️ Purano local result check bhayo: '+items.length+' record central ma pathaiyo ('+sent+' naya). Aba sabai central ma chha.');
+ if(items.length)centralMsg(failed?('⚠️ Purano local result: '+(items.length-failed)+'/'+items.length+' central pugyo, '+failed+' baki chha — page refresh garda auto retry huncha, data yahi device ma safe chha.'):('☁️ Purano local result check bhayo: '+items.length+' record central ma pathaiyo ('+sent+' naya). Aba sabai central ma chha.'));
 }
 async function refreshCentralStatus(){try{const[s,j]=await boardFetch('/portal/board/status?cls='+BOARD_CLS);
  if(s===200&&j.ok){/* doneRolls merged via loadCentral/login or status per section below */}}catch(e){}}
