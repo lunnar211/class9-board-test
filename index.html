@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class 9 Board Test — Computer Science (20 Marks)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;background:#f4f6f8;color:#17202a}
+header{background:#14532d;color:#fff;padding:18px;text-align:center}header h1{margin:0;font-size:22px}header p{margin:4px 0 0;opacity:.9}
+main{max-width:920px;margin:16px auto;padding:0 12px 40px}.card{background:#fff;border:1px solid #dde3e8;border-radius:12px;padding:18px;margin:14px 0}
+label{font-weight:600;display:block;margin:10px 0 5px}input,textarea,select{width:100%;padding:11px;border:1px solid #b9c4cc;border-radius:8px;font-size:16px}
+button{background:#15803d;color:#fff;border:0;padding:11px 18px;border-radius:8px;font-size:15px;cursor:pointer;margin:6px 6px 0 0}
+button.alt{background:#334155}button.warn{background:#b91c1c}button:disabled{opacity:.5}
+.roll{font-size:20px;font-weight:700;color:#14532d;background:#dcfce7;padding:10px;border-radius:8px;margin-top:10px;display:none}
+.q{border-left:5px solid #15803d;background:#f8fafc;padding:14px;border-radius:8px;margin:14px 0}.q b{font-size:16px}.marks{float:right;background:#14532d;color:#fff;padding:2px 10px;border-radius:20px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid #dde3e8;padding:7px;text-align:left}th{background:#14532d;color:#fff}
+.small{font-size:13px;color:#475569}.ok{color:#15803d;font-weight:700}.hide{display:none}
+.tabs button{background:#e2e8f0;color:#17202a}.tabs button.on{background:#14532d;color:#fff}
+@media(max-width:640px){table{font-size:12px}th,td{padding:5px}}
+</style></head><body>
+<header><h1>Class 9 Board Test — Computer Science</h1><p>4 Questions × 5 Marks = 20 Marks &nbsp;|&nbsp; Reliance English Secondary School</p></header>
+<main>
+<div class="tabs">
+<button id="tabStudent" class="on" onclick="showTab('student')">🧑‍🎓 Student Test</button>
+<button id="tabTeacher" onclick="showTab('teacher')">👨‍🏫 Teacher / Results / Excel</button>
+</div>
+
+<section id="student">
+<div class="card" id="startCard">
+<label>Student Name (type your name)</label>
+<input id="stuName" list="nameList" placeholder="e.g. Ram Kumar Sharma" autocomplete="off" oninput="recognize()">
+<datalist id="nameList"></datalist>
+<div class="roll" id="rollBox"></div>
+<p class="small">Name type garne bittikai Roll Number auto aauchha. List ma name chhaina bhane naya sequential roll auto banchha.</p>
+<button onclick="startTest()">▶ Start Test (4 Questions)</button>
+</div>
+
+<div class="card hide" id="testCard">
+<h2 id="testTitle"></h2><p class="small" id="timer"></p>
+<div id="questions"></div>
+<button onclick="submitTest()">✅ Submit Answers</button>
+</div>
+<div class="card hide" id="doneCard"></div>
+</section>
+
+<section id="teacher" class="hide">
+<div class="card">
+<h2>Class List (Roll auto-recognize ko lagi)</h2>
+<p class="small">Ek line ma ek student: <b>Roll, Name</b> &nbsp;wa&nbsp; <b>Name</b> matra (roll auto 1,2,3...). Paste garera Save gara.</p>
+<textarea id="classList" rows="8" placeholder="1, Ram Kumar Sharma&#10;2, Sita Devi&#10;Hari Prasad"></textarea>
+<button onclick="saveClassList()">💾 Save Class List</button>
+<span id="listMsg" class="ok"></span>
+</div>
+<div class="card">
+<h2>All Students Result</h2>
+<p class="small">Marks auto-check (keyword) bata aauchha — teacher le table ma marks change garna milchha, total auto update hunchha. Data yahi browser/device ma save hunchha, test sakiepachhi Excel download gara.</p>
+<div style="overflow:auto"><table id="resTable"></table></div>
+<button onclick="downloadExcel()">⬇ Download Excel (.xlsx)</button>
+<button class="alt" onclick="downloadCSV()">⬇ Download CSV</button>
+<button class="warn" onclick="clearResults()">🗑 Clear All Results</button>
+</div>
+</section>
+</main>
+<script>
+// Question bank — original, only from provided Class 9 chapters:
+// Ch1 Computer System, Ch2 Number System, Ch3 Block Programming (Scratch),
+// Ch4 Web Technology, Ch5 Internet & Social Media, Ch6 Cyber Security,
+// Ch7 Python (algorithm/flowchart, looping, library functions only)
+const BANK=[
+{ch:"Ch 1 Computer System",q:"What is a computer system? Explain its main components with examples.",k:["hardware","software","input","output","cpu","memory","user","data"]},
+{ch:"Ch 1 Computer System",q:"Differentiate between RAM and ROM with any five points.",k:["volatile","non-volatile","temporary","permanent","read","write","boot","capacity"]},
+{ch:"Ch 1 Computer System",q:"What are input and output devices? Give three examples of each and write their functions.",k:["keyboard","mouse","scanner","monitor","printer","speaker","input","output"]},
+{ch:"Ch 1 Computer System",q:"What is an operating system? Write any four functions of an operating system.",k:["manage","hardware","file","memory","user interface","process","resource","boot"]},
+{ch:"Ch 1 Computer System",q:"Explain primary and secondary storage devices with examples.",k:["ram","rom","hard disk","ssd","pen drive","temporary","permanent","speed"]},
+{ch:"Ch 2 Number System",q:"Convert (101101)₂ into decimal and (45)₁₀ into binary. Show the steps.",k:["45","101101","2","power","remainder","divide","multiply","position"]},
+{ch:"Ch 2 Number System",q:"What is a number system? Explain binary, decimal, octal and hexadecimal number systems with their base.",k:["base","2","10","8","16","digit","binary","hexadecimal"]},
+{ch:"Ch 2 Number System",q:"Add (1101)₂ + (1011)₂ and subtract (1110)₂ − (0101)₂. Show the working.",k:["11000","1001","carry","borrow","binary","add","subtract","result"]},
+{ch:"Ch 2 Number System",q:"Convert (3F)₁₆ into decimal and (77)₈ into binary. Show the steps.",k:["63","111111","16","8","power","digit","convert","value"]},
+{ch:"Ch 3 Block Programming",q:"What is Scratch? Explain the main parts of the Scratch window.",k:["block","sprite","stage","script","costume","backdrop","programming","drag"]},
+{ch:"Ch 3 Block Programming",q:"Write the steps to make a Scratch sprite move and say 'Hello' when the green flag is clicked.",k:["green flag","move","say","block","event","sprite","steps","click"]},
+{ch:"Ch 3 Block Programming",q:"What is a loop in Scratch? Explain 'repeat' and 'forever' blocks with examples.",k:["repeat","forever","loop","again","condition","block","example","stop"]},
+{ch:"Ch 3 Block Programming",q:"How do you create a variable in Scratch? Write its use in a game with an example.",k:["variable","score","make","data","value","change","game","store"]},
+{ch:"Ch 4 Web Technology",q:"What is HTML? Write a simple HTML program to display your school name as a heading and a paragraph about it.",k:["html","<html>","<body>","<h1>","<p>","tag","browser","webpage"]},
+{ch:"Ch 4 Web Technology",q:"Differentiate between a website and a webpage. What is a web browser? Give examples.",k:["website","webpage","browser","chrome","collection","page","internet","open"]},
+{ch:"Ch 4 Web Technology",q:"What is CSS? Write any four uses of CSS in a webpage.",k:["css","style","color","font","layout","design","selector","format"]},
+{ch:"Ch 4 Web Technology",q:"Write HTML code to create an ordered list of any four computer subjects and insert an image.",k:["<ol>","<li>","<img","src","list","image","tag","item"]},
+{ch:"Ch 5 Internet & Social Media",q:"What is the Internet? Write any four advantages and two disadvantages of the Internet.",k:["network","worldwide","communication","information","advantage","disadvantage","connect","online"]},
+{ch:"Ch 5 Internet & Social Media",q:"What is social media? Write the good and bad effects of social media on students.",k:["facebook","youtube","share","communication","addiction","time","study","connect"]},
+{ch:"Ch 5 Internet & Social Media",q:"What is an email? Write the steps to send an email with an attachment.",k:["email","compose","to","subject","attach","send","address","file"]},
+{ch:"Ch 5 Internet & Social Media",q:"Explain search engine, URL and hyperlink with examples.",k:["google","search","url","address","link","click","web","example"]},
+{ch:"Ch 6 Cyber Security",q:"What is cyber security? Write any four ways to stay safe online.",k:["password","privacy","safe","virus","personal","strong","update","protect"]},
+{ch:"Ch 6 Cyber Security",q:"What is a computer virus? How does it spread and how can we protect our computer from it?",k:["virus","antivirus","pen drive","download","spread","damage","scan","protect"]},
+{ch:"Ch 6 Cyber Security",q:"What is digital citizenship? Write any four rules of good digital citizenship.",k:["respect","online","responsible","privacy","rules","behaviour","safe","rights"]},
+{ch:"Ch 6 Cyber Security",q:"What is phishing? How can you identify a fake message or website?",k:["fake","link","password","bank","message","check","url","steal"]},
+{ch:"Ch 7 Python",q:"What is an algorithm and a flowchart? Draw/describe a flowchart to find the sum of two numbers.",k:["algorithm","flowchart","start","input","process","output","stop","symbol"]},
+{ch:"Ch 7 Python",q:"Write a Python program using a for loop to print numbers from 1 to 10.",k:["for","range","print","loop","1","11","in","i"]},
+{ch:"Ch 7 Python",q:"Write a Python program using a while loop to print the multiplication table of 5.",k:["while","print","5","loop","condition","increment","table","i"]},
+{ch:"Ch 7 Python",q:"What are library functions in Python? Explain any four math library functions with examples.",k:["import","math","sqrt","pow","floor","ceil","function","library"]},
+{ch:"Ch 7 Python",q:"Write a Python program to print even numbers from 2 to 20 using a loop.",k:["for","range","print","even","2","20","step","loop"]}
+];
+const $=id=>document.getElementById(id);
+const norm=s=>s.toLowerCase().replace(/\s+/g,' ').trim();
+let students=JSON.parse(localStorage.getItem('c9_students')||'[]'); // {roll,name}
+let results=JSON.parse(localStorage.getItem('c9_results')||'[]');
+let current=null,timerInt=null,seconds=0;
+
+function saveAll(){localStorage.setItem('c9_students',JSON.stringify(students));localStorage.setItem('c9_results',JSON.stringify(results));}
+function refreshNames(){$('nameList').innerHTML=students.map(s=>`<option value="${s.name}">`).join('');
+ $('classList').value=students.map(s=>s.roll+', '+s.name).join('\n');}
+function showTab(t){$('student').classList.toggle('hide',t!=='student');$('teacher').classList.toggle('hide',t!=='teacher');
+ $('tabStudent').classList.toggle('on',t==='student');$('tabTeacher').classList.toggle('on',t==='teacher');if(t==='teacher')renderResults();}
+
+function recognize(){
+ const name=$('stuName').value.trim(),box=$('rollBox');
+ if(!name){box.style.display='none';return null;}
+ let found=students.find(s=>norm(s.name)===norm(name));
+ if(!found){const p=students.filter(s=>norm(s.name).startsWith(norm(name))||norm(name).startsWith(norm(s.name)));
+   if(p.length===1)found=p[0];}
+ box.style.display='block';
+ if(found){box.textContent='✅ Roll Number: '+found.roll+'  —  '+found.name;return found;}
+ const next=students.length?Math.max(...students.map(s=>+s.roll||0))+1:1;
+ box.textContent='🆕 New student — Roll Number auto: '+next;return{roll:next,name,isNew:true};
+}
+function saveClassList(){
+ const lines=$('classList').value.split('\n').map(l=>l.trim()).filter(Boolean);let out=[],auto=1;
+ lines.forEach(l=>{const m=l.match(/^(\d+)\s*[,.\-)]\s*(.+)$/);
+   if(m){out.push({roll:+m[1],name:m[2].trim()});auto=Math.max(auto,+m[1]+1);}
+   else out.push({roll:auto++,name:l});});
+ students=out;saveAll();refreshNames();$('listMsg').textContent=' Saved '+students.length+' students ✔';
+}
+function startTest(){
+ const name=$('stuName').value.trim();if(!name){alert('Pahila name lekha');return;}
+ let stu=recognize();
+ if(stu.isNew){students.push({roll:stu.roll,name});saveAll();refreshNames();}
+ // 4 questions, different chapters, random
+ const shuffled=[...BANK].sort(()=>Math.random()-.5),picked=[],used=new Set();
+ for(const q of shuffled){if(picked.length<4&&!used.has(q.ch)){picked.push(q);used.add(q.ch);}}
+ current={roll:stu.roll,name:stu.name||name,qs:picked,start:Date.now()};
+ seconds=0;$('startCard').classList.add('hide');$('doneCard').classList.add('hide');$('testCard').classList.remove('hide');
+ $('testTitle').textContent='Roll '+current.roll+' — '+current.name+'  |  Full Marks: 20';
+ $('questions').innerHTML=picked.map((q,i)=>`<div class="q"><span class="marks">5 Marks</span><b>Q${i+1}. [${q.ch}]</b><p>${q.q}</p><textarea id="ans${i}" rows="5" placeholder="Write your answer here..."></textarea></div>`).join('');
+ clearInterval(timerInt);timerInt=setInterval(()=>{seconds++;$('timer').textContent='⏱ Time: '+Math.floor(seconds/60)+' min '+(seconds%60)+' sec';},1000);
+ window.scrollTo(0,0);
+}
+function autoMark(ans,keys){const a=norm(ans);if(!a)return 0;
+ const hit=keys.filter(k=>a.includes(k.toLowerCase())).length;
+ let m=Math.round(hit/keys.length*5);if(a.length>80&&m<5)m=Math.min(5,m+1);return Math.max(0,Math.min(5,m));}
+function submitTest(){
+ if(!current)return;clearInterval(timerInt);
+ const answers=current.qs.map((q,i)=>$('ans'+i).value.trim());
+ if(answers.every(a=>!a)){alert('Kamti ma euta answer lekha');return;}
+ const marks=current.qs.map((q,i)=>autoMark(answers[i],q.k));
+ const total=marks.reduce((a,b)=>a+b,0);
+ const rec={roll:current.roll,name:current.name,date:new Date().toLocaleString(),
+   q:current.qs.map(x=>x.q),a:answers,m:marks,total,time:Math.floor(seconds/60)+'m '+(seconds%60)+'s'};
+ results.push(rec);saveAll();
+ $('testCard').classList.add('hide');$('doneCard').classList.remove('hide');
+ $('doneCard').innerHTML=`<h2>✅ Submitted!</h2><p><b>Roll ${rec.roll} — ${rec.name}</b></p>
+ <p>Auto-check marks: Q1 ${marks[0]}/5, Q2 ${marks[1]}/5, Q3 ${marks[2]}/5, Q4 ${marks[3]}/5</p>
+ <p style="font-size:22px"><b>Total: ${total} / 20</b></p>
+ <p class="small">Final marks teacher le check garera change garna sakchha. Result save bhayo ✔</p>
+ <button onclick="nextStudent()">Next Student</button>`;
+ current=null;
+}
+function nextStudent(){$('doneCard').classList.add('hide');$('startCard').classList.remove('hide');$('stuName').value='';$('rollBox').style.display='none';$('stuName').focus();}
+function renderResults(){
+ const t=$('resTable');
+ if(!results.length){t.innerHTML='<tr><td>No result yet. Student test sakepachhi yaha aauchha.</td></tr>';return;}
+ t.innerHTML='<tr><th>S.N.</th><th>Roll</th><th>Name</th><th>Q1/5</th><th>Q2/5</th><th>Q3/5</th><th>Q4/5</th><th>Total/20</th><th>Date</th><th></th></tr>'+
+ results.map((r,i)=>`<tr><td>${i+1}</td><td>${r.roll}</td><td>${r.name}</td>${
+   r.m.map((m,j)=>`<td><input type="number" min="0" max="5" value="${m}" style="width:52px;padding:4px" onchange="editMark(${i},${j},this.value)"></td>`).join('')
+ }<td><b>${r.total}</b></td><td>${r.date}</td><td><button class="warn" style="padding:4px 8px" onclick="delResult(${i})">✕</button></td></tr>`).join('');
+}
+function editMark(i,j,v){results[i].m[j]=Math.max(0,Math.min(5,+v||0));results[i].total=results[i].m.reduce((a,b)=>a+b,0);saveAll();renderResults();}
+function delResult(i){if(confirm('Yo result delete garne?')){results.splice(i,1);saveAll();renderResults();}}
+function clearResults(){if(confirm('Sabai result delete garne? Excel download gareko chha?')){results=[];saveAll();renderResults();}}
+function rows(){return results.map((r,i)=>({'S.N.':i+1,'Roll Number':r.roll,'Student Name':r.name,
+ 'Q1 Question':r.q[0],'Q1 Answer':r.a[0],'Q1 Marks (5)':r.m[0],
+ 'Q2 Question':r.q[1],'Q2 Answer':r.a[1],'Q2 Marks (5)':r.m[1],
+ 'Q3 Question':r.q[2],'Q3 Answer':r.a[2],'Q3 Marks (5)':r.m[2],
+ 'Q4 Question':r.q[3],'Q4 Answer':r.a[3],'Q4 Marks (5)':r.m[3],
+ 'Total Marks (20)':r.total,'Time Taken':r.time,'Date':r.date}));}
+function downloadExcel(){
+ if(!results.length){alert('Result chhaina');return;}
+ if(window.XLSX){const ws=XLSX.utils.json_to_sheet(rows());
+   ws['!cols']=[{wch:6},{wch:12},{wch:24},{wch:40},{wch:40},{wch:11},{wch:40},{wch:40},{wch:11},{wch:40},{wch:40},{wch:11},{wch:40},{wch:40},{wch:11},{wch:14},{wch:11},{wch:20}];
+   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Class 9 Board Test');
+   XLSX.writeFile(wb,'Class9-Board-Test-Results.xlsx');}
+ else downloadCSV();
+}
+function downloadCSV(){
+ if(!results.length){alert('Result chhaina');return;}
+ const r=rows(),head=Object.keys(r[0]);
+ const csv='\ufeff'+head.join(',')+'\n'+r.map(o=>head.map(h=>'"'+String(o[h]??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download='Class9-Board-Test-Results.csv';a.click();
+}
+refreshNames();
+</script></body></html>
