@@ -49,10 +49,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid 
 <div class="card" id="centralCard" style="border:2px solid #b45309">
 <h2>☁️ Central Database — Sabai Student ko Answer + Marks (Teacher Only)</h2>
 <p class="small">Student le jun device bata submit gare pani answer + marks <b>central database</b> ma save huncha. Teacher login garera yaha bata sabai herna, marks change garna, <b>Excel download</b> ra <b>Print / PDF</b> garna milchha. Login password project portal kai admin password ho.</p>
-<div id="boardLoginForm"><label>Teacher Email (fixed — only teacher)</label><input id="boardEmail" value="karkimadan48@gmail.com" readonly autocomplete="username">
-<label>Teacher Password</label><input id="boardPw" type="password" placeholder="Admin password lekha" autocomplete="current-password" onkeydown="if(event.key==='Enter')boardLogin()">
-<p class="small">🔐 Only <b>karkimadan48@gmail.com</b> + teacher password le login huncha. Login bhayepachhi yo device ma <b>30 din auto-save</b> huncha (password save hudaina, secure session matra) — Class 7/8/9 sabai ma eutai login. Shared/student device ma Logout gara hai.</p>
-<button onclick="boardLogin()">🔐 Login &amp; Load Central Results</button></div><p class="small hide" id="boardLoggedIn">✅ <b>karkimadan48@gmail.com</b> bata login bhako chha — auto-save ON.</p>
+<div id="boardLoginForm"><label>Teacher Password</label><input id="boardPw" type="password" placeholder="Admin password lekha" autocomplete="current-password" onkeydown="if(event.key==='Enter')boardLogin()">
+<p class="small">🔐 Teacher password le matra login huncha. Login bhayepachhi yo device ma <b>30 din auto-save</b> huncha (password save hudaina, secure session matra) — Class 7/8/9 sabai ma eutai login. Shared/student device ma Logout gara hai.</p>
+<button onclick="boardLogin()">🔐 Login &amp; Load Central Results</button></div><p class="small hide" id="boardLoggedIn">✅ Teacher login bhako chha — auto-save ON.</p>
 <button class="warn hide" id="boardLogout" onclick="boardLogout()">🚪 Logout</button>
 <div id="centralTools" class="hide">
 <button class="alt" onclick="loadCentral()">🔄 Refresh Central</button>
