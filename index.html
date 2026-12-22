@@ -56,6 +56,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid 
 <button class="alt" onclick="loadCentral()">🔄 Refresh Central</button>
 <button onclick="centralExcel()">⬇ Central Excel (.xlsx)</button>
 <button class="alt" onclick="centralPrint()">🖨 Print / Save PDF (sabai answer)</button>
+<button class="alt" onclick="downloadCentralWord()">⬇ Central Word (.doc)</button>
+<button class="alt" onclick="downloadLocalWord()">⬇ Yo Device ko Purano Answer Word</button>
+<button class="alt" onclick="printLocalPdf()">🖨 Yo Device ko Purano Answer PDF</button>
+<button class="alt" onclick="downloadLocalBackup()">💾 Local Backup File</button>
 <p class="small" id="centralMsg"></p>
 <div style="overflow:auto"><table id="centralTable"></table></div>
 <div id="centralAnswers"></div>
@@ -267,7 +271,7 @@ function renderResults(){
 }
 function editMark(i,j,v){results[i].m[j]=Math.max(0,Math.min(5,+v||0));results[i].total=results[i].m.reduce((a,b)=>a+b,0);saveAll();renderResults();}
 function delResult(i){if(confirm('Yo result delete garne?')){results.splice(i,1);saveAll();renderResults();}}
-function clearResults(){if(confirm('Sabai result delete garne? Excel download gareko chha?')){results=[];saveAll();renderResults();}}
+function clearResults(){if(preserveSnapshot().length&&confirm('⚠️ Data naharos: pahila backup file download huncha. Central ma save bhako confirm nagari delete nagara. Backup download garera delete garne?')&&(downloadLocalBackup(),true)){results=[];saveAll();renderResults();}}
 function rows(){return [...results].sort(byRoll).map((r,i)=>({'S.N.':i+1,'Roll Number':r.roll,'Student Name':r.name,
  'Q1 Question':r.q[0],'Q1 Answer':r.a[0],'Q1 Marks (5)':r.m[0],
  'Q2 Question':r.q[1],'Q2 Answer':r.a[1],'Q2 Marks (5)':r.m[1],
@@ -399,6 +403,18 @@ function centralPrint(){
   '<p style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:16px">🖨 Print / Save as PDF</button></p>'+body+'</body></html>');
  w.document.close();w.focus();
 }
+
+// ===== Preservation: local backup + Word/PDF (data naharos) =====
+function localBoardEntries(){return results.map(r=>({...r,section:'Nagarkoti'}));}
+function preserveSnapshot(){try{const list=localBoardEntries();if(list.length)localStorage.setItem('board_backup_'+BOARD_CLS,JSON.stringify({savedAt:new Date().toISOString(),entries:list}));return list;}catch(e){return[];}}
+function downloadBlob(content,type,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+function answersDoc(list,title){return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="UTF-8"><title>'+escH(title)+'</title><style>body{font-family:Arial,sans-serif;color:#111} .student{border:1px solid #999;padding:14px;margin:14px 0;page-break-inside:avoid}.ans{white-space:pre-wrap;background:#f4f4f4;padding:10px}</style></head><body><h1 style="text-align:center">'+escH(title)+'</h1><p style="text-align:center">Reliance English Secondary School | 4 Questions x 5 = 20 Marks</p>'+list.map(r=>'<div class="student"><h2>Class '+BOARD_CLS+' — '+escH(r.section||'')+' | Roll '+r.roll+' — '+escH(r.name)+'</h2><p><b>Total: '+(r.total??r.m.reduce((a,b)=>a+b,0))+' / 20</b> | Date: '+escH(r.date||'')+' | Time: '+escH(r.time||'')+'</p>'+r.q.map((q,j)=>'<p><b>Q'+(j+1)+' ('+r.m[j]+'/5):</b> '+escH(q)+'</p><p class="ans">'+escH(r.a[j]||'(answer lekhena)')+'</p>').join('')+'</div>').join('')+'</body></html>';}
+function downloadLocalWord(){const list=preserveSnapshot();if(!list.length){alert('Yo device ma purano/local result chhaina. Jun device ma test gareko thiyo, tyahi device ma site khola.');return;}downloadBlob('\ufeff'+answersDoc(list,'Class '+BOARD_CLS+' Board Test — Local Student Answers & Marks'),'application/msword','Class'+BOARD_CLS+'-Board-Test-Answers-Marks.doc');}
+function downloadLocalBackup(){const list=preserveSnapshot();if(!list.length){alert('Yo device ma purano/local result chhaina.');return;}downloadBlob(JSON.stringify({class:BOARD_CLS,exportedAt:new Date().toISOString(),entries:list},null,2),'application/json','Class'+BOARD_CLS+'-Board-Test-Backup.json');}
+function printLocalPdf(){const list=preserveSnapshot();if(!list.length){alert('Yo device ma purano/local result chhaina.');return;}const w=window.open('','_blank');if(!w){alert('Popup allow gara hai');return;}w.document.write('<!DOCTYPE html>'+answersDoc(list,'Class '+BOARD_CLS+' Board Test — Local Student Answers & Marks').replace('</body>','<p style="text-align:center"><button onclick="window.print()">Print / Save as PDF</button></p></body>'));w.document.close();w.focus();}
+function downloadCentralWord(){if(!centralEntries.length){alert('Pahila teacher login garera central result load gara');return;}downloadBlob('\ufeff'+answersDoc(centralEntries,'Class '+BOARD_CLS+' Board Test — Central Student Answers & Marks'),'application/msword','Class'+BOARD_CLS+'-Board-Test-Central-Answers-Marks.doc');}
+preserveSnapshot();
+
 window.addEventListener('online',flushPending);
 setTimeout(initCentral,600);
 
