@@ -61,6 +61,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid 
 <button class="alt" onclick="downloadLocalWord()">⬇ Yo Device ko Purano Answer Word</button>
 <button class="alt" onclick="printLocalPdf()">🖨 Yo Device ko Purano Answer PDF</button>
 <button class="alt" onclick="downloadLocalBackup()">💾 Local Backup File</button>
+<p class="small"><b>👤 1-1 student download:</b> tala table ma harek student ko row ma <b>🖨 A4 PDF</b> ra <b>⬇ Word</b> button chha — tyo student ko matra <b>question + answer + marks</b> A4 size ma aauchha, print garna sajilo. Mathi ko button haru sabai student ekkai choti ko lagi ho.</p>
 </div>
 <p class="small" id="centralMsg">🔒 Teacher password login nagari results, marks, Excel/Word/PDF kei khuldaina.</p>
 <div style="overflow:auto"><table id="centralTable"></table></div>
@@ -264,10 +265,10 @@ function renderResults(){
  results.sort(byRoll);
  const t=$('resTable');
  if(!results.length){t.innerHTML='<tr><td>No result yet. Student test sakepachhi yaha aauchha.</td></tr>';return;}
- t.innerHTML='<tr><th>S.N.</th><th>Roll</th><th>Name</th><th>Q1/5</th><th>Q2/5</th><th>Q3/5</th><th>Q4/5</th><th>Total/20</th><th>Date</th><th></th></tr>'+
+ t.innerHTML='<tr><th>S.N.</th><th>Roll</th><th>Name</th><th>Q1/5</th><th>Q2/5</th><th>Q3/5</th><th>Q4/5</th><th>Total/20</th><th>Date</th><th>Download<br>(1 student)</th><th></th></tr>'+
  results.map((r,i)=>`<tr><td>${i+1}</td><td>${r.roll}</td><td>${r.name}</td>${
    r.m.map((m,j)=>`<td><input type="number" min="0" max="5" value="${m}" style="width:52px;padding:4px" onchange="editMark(${i},${j},this.value)"></td>`).join('')
- }<td><b>${r.total}</b></td><td>${r.date}</td><td><button class="warn" style="padding:4px 8px" onclick="delResult(${i})">✕</button></td></tr>`).join('');
+ }<td><b>${r.total}</b></td><td>${r.date}</td><td style="white-space:nowrap"><button class="alt" style="padding:4px 8px;margin:2px" onclick="downloadStudentPdf('local',${i},'Nagarkoti')">🖨 A4 PDF</button><button style="padding:4px 8px;margin:2px" onclick="downloadStudentWord('local',${i},'Nagarkoti')">⬇ Word</button></td><td><button class="warn" style="padding:4px 8px" onclick="delResult(${i})">✕</button></td></tr>`).join('');
 }
 function editMark(i,j,v){if(!teacherUnlocked){alert('🔒 Teacher password login gara pahila');return;}results[i].m[j]=Math.max(0,Math.min(5,+v||0));results[i].total=results[i].m.reduce((a,b)=>a+b,0);saveAll();renderResults();}
 function delResult(i){if(!teacherUnlocked){alert('🔒 Teacher password login gara pahila');return;}if(confirm('Yo result delete garne?')){results.splice(i,1);saveAll();renderResults();}}
@@ -385,12 +386,12 @@ async function loadCentral(){
 function renderCentral(){
  const t=$('centralTable');if(!t)return;
  if(!centralEntries.length){t.innerHTML='<tr><td>Central ma ahile submission chhaina.</td></tr>';$('centralAnswers').innerHTML='';return;}
- t.innerHTML='<tr><th>S.N.</th><th>Section</th><th>Roll</th><th>Name</th><th>Q1/5</th><th>Q2/5</th><th>Q3/5</th><th>Q4/5</th><th>Total/20</th><th>Date</th><th></th></tr>'+
+ t.innerHTML='<tr><th>S.N.</th><th>Section</th><th>Roll</th><th>Name</th><th>Q1/5</th><th>Q2/5</th><th>Q3/5</th><th>Q4/5</th><th>Total/20</th><th>Date</th><th>Download<br>(1 student)</th><th></th></tr>'+
  centralEntries.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+escH(r.section)+'</td><td>'+r.roll+'</td><td>'+escH(r.name)+'</td>'+
   r.m.map((m,j)=>'<td><input type="number" min="0" max="5" value="'+m+'" style="width:52px;padding:4px" onchange="editCentralMark(\''+r.id+'\','+j+',this.value)"></td>').join('')+
-  '<td><b>'+r.total+'</b></td><td>'+escH(r.date)+'</td><td><button class="warn" style="padding:4px 8px" onclick="delCentral(\''+r.id+'\')">✕</button></td></tr>').join('');
+  '<td><b>'+r.total+'</b></td><td>'+escH(r.date)+'</td><td style="white-space:nowrap"><button class="alt" style="padding:4px 8px;margin:2px" onclick="downloadStudentPdf(\'central\',\''+r.id+'\')">🖨 A4 PDF</button><button style="padding:4px 8px;margin:2px" onclick="downloadStudentWord(\'central\',\''+r.id+'\')">⬇ Word</button></td><td><button class="warn" style="padding:4px 8px" onclick="delCentral(\''+r.id+'\')">✕</button></td></tr>').join('');
  $('centralAnswers').innerHTML='<h3>Student le lekheko Answer haru</h3>'+centralEntries.map(r=>
-  '<details style="border:1px solid #dde3e8;border-radius:8px;padding:10px;margin:8px 0"><summary><b>'+escH(r.section)+' | Roll '+r.roll+' — '+escH(r.name)+' | Total '+r.total+'/20</b></summary>'+
+  '<details style="border:1px solid #dde3e8;border-radius:8px;padding:10px;margin:8px 0"><summary><b>'+escH(r.section)+' | Roll '+r.roll+' — '+escH(r.name)+' | Total '+r.total+'/20</b></summary><p><button class="alt" style="padding:5px 10px" onclick="downloadStudentPdf(\'central\',\''+r.id+'\')">🖨 A4 PDF (Question + Answer)</button><button style="padding:5px 10px" onclick="downloadStudentWord(\'central\',\''+r.id+'\')">⬇ Word Download</button></p>'+
   r.q.map((q,j)=>'<p><b>Q'+(j+1)+' ('+r.m[j]+'/5):</b> '+escH(q)+'</p><p style="background:#f8fafc;padding:10px;border-radius:8px;white-space:pre-wrap">'+escH(r.a[j]||'(answer lekhena)')+'</p>').join('')+'</details>').join('');
 }
 async function editCentralMark(id,j,v){
@@ -429,9 +430,58 @@ function centralPrint(){if(!teacherUnlocked){alert('🔒 Teacher password login 
   '<p><b>Total: '+r.total+' / 20</b> &nbsp;|&nbsp; Date: '+escH(r.date)+' &nbsp;|&nbsp; Time: '+escH(r.time)+'</p>'+
   r.q.map((q,j)=>'<p><b>Q'+(j+1)+' ('+r.m[j]+'/5):</b> '+escH(q)+'</p><p style="white-space:pre-wrap;background:#f4f4f4;padding:10px">'+escH(r.a[j]||'(answer lekhena)')+'</p>').join('')+'</div>').join('');
  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Class '+BOARD_CLS+' Board Test — Student Answers</title>'+
-  '<style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{text-align:center}@media print{button{display:none}}</style></head><body>'+
+  '<style>@page{size:A4 portrait;margin:15mm}body{font-family:Arial,sans-serif;margin:15mm;color:#111}h1{text-align:center}@media print{button{display:none}body{margin:0}}</style></head><body>'+
   '<h1>Class '+BOARD_CLS+' Board Test — Student Answers &amp; Marks</h1><p style="text-align:center">Reliance English Secondary School | 4 Questions × 5 = 20 Marks</p>'+
   '<p style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:16px">🖨 Print / Save as PDF</button></p>'+body+'</body></html>');
+ w.document.close();w.focus();
+}
+
+
+// ===== Per-student A4 download: question + answer + marks (teacher only) =====
+function stuFileBase(r){return ('Class'+BOARD_CLS+'-'+String(r.section||'').replace(/[^A-Za-z0-9]+/g,'-')+'-Roll'+r.roll+'-'+String(r.name||'Student').replace(/[^A-Za-z0-9]+/g,'-')).replace(/-+/g,'-').replace(/^-|-$/g,'');}
+function studentA4Doc(r,forPrint){
+ const total=(r.total??r.m.reduce((a,b)=>a+(+b||0),0));
+ return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="UTF-8"><title>'+escH(stuFileBase(r))+'</title><style>'
+ +'@page{size:A4 portrait;margin:15mm}'
+ +'@media print{.noprint{display:none!important}body{margin:0}}'
+ +'body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:12pt;line-height:1.45;margin:15mm}'
+ +'h1{text-align:center;font-size:18pt;margin:0 0 2px}h2{text-align:center;font-size:14pt;margin:2px 0 10px}'
+ +'.sub{text-align:center;margin:0 0 14px}'
+ +'table.meta{width:100%;border-collapse:collapse;margin:10px 0 16px}table.meta td{border:1px solid #888;padding:7px 10px;font-size:11.5pt}'
+ +'.qa{border:1px solid #555;padding:10px 12px;margin:12px 0;page-break-inside:avoid}'
+ +'.q{font-weight:bold;margin:0 0 8px}.ans{white-space:pre-wrap;background:#f4f4f4;border:1px solid #ccc;padding:10px;min-height:40px;margin:0}'
+ +'.sign{margin-top:42px}.sign td{width:50%;font-size:11.5pt}'
+ +'</style></head><body>'
+ +(forPrint?'<p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:12px 26px;font-size:16px;cursor:pointer">🖨 Print / Save as PDF (A4)</button></p>':'')
+ +'<h1>Reliance English Secondary School</h1>'
+ +'<h2>Class '+BOARD_CLS+' Board Test — Computer Science</h2>'
+ +'<p class="sub">Question &amp; Answer Sheet &nbsp;|&nbsp; 4 Questions × 5 Marks = 20 Marks</p>'
+ +'<table class="meta"><tr><td><b>Student Name:</b> '+escH(r.name)+'</td><td><b>Roll Number:</b> '+escH(r.roll)+'</td></tr>'
+ +'<tr><td><b>Class / Section:</b> Class '+BOARD_CLS+(r.section?' — '+escH(r.section):'')+'</td><td><b>Total Marks:</b> '+total+' / 20</td></tr>'
+ +'<tr><td><b>Date:</b> '+escH(r.date||'')+'</td><td><b>Time Taken:</b> '+escH(r.time||'')+'</td></tr></table>'
+ +r.q.map((q,j)=>'<div class="qa"><p class="q">Q'+(j+1)+'. ('+r.m[j]+' / 5 Marks) &nbsp; '+escH(q)+'</p><p class="ans">'+escH(r.a[j]||'(answer lekhena)')+'</p></div>').join('')
+ +'<table class="sign" style="width:100%"><tr><td>Teacher Signature: ____________________</td><td style="text-align:right">Date: ____________________</td></tr></table>'
+ +(forPrint?'<script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>':'')
+ +'</body></html>';
+}
+function findStudentEntry(source,key,section){
+ if(source==='central')return centralEntries.find(x=>String(x.id)===String(key));
+ const list=localBoardEntries().filter(x=>!section||x.section===section);
+ return list[+key];
+}
+function downloadStudentWord(source,key,section){
+ if(!teacherUnlocked){alert('🔒 Teacher password login gara pahila');return;}
+ const r=findStudentEntry(source,key,section);
+ if(!r){alert('Student record bhettiyena — Refresh Central garera feri try gara');return;}
+ downloadBlob('\ufeff'+studentA4Doc(r,false),'application/msword',stuFileBase(r)+'-Question-Answer.doc');
+}
+function downloadStudentPdf(source,key,section){
+ if(!teacherUnlocked){alert('🔒 Teacher password login gara pahila');return;}
+ const r=findStudentEntry(source,key,section);
+ if(!r){alert('Student record bhettiyena — Refresh Central garera feri try gara');return;}
+ const w=window.open('','_blank');
+ if(!w){alert('Popup allow gara hai — A4 PDF/Print page khulchha');return;}
+ w.document.write('<!DOCTYPE html>'+studentA4Doc(r,true));
  w.document.close();w.focus();
 }
 
@@ -439,7 +489,7 @@ function centralPrint(){if(!teacherUnlocked){alert('🔒 Teacher password login 
 function localBoardEntries(){return results.map(r=>({...r,section:'Nagarkoti'}));}
 function preserveSnapshot(){try{const list=localBoardEntries();if(list.length)localStorage.setItem('board_backup_'+BOARD_CLS,JSON.stringify({savedAt:new Date().toISOString(),entries:list}));return list;}catch(e){return[];}}
 function downloadBlob(content,type,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
-function answersDoc(list,title){return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="UTF-8"><title>'+escH(title)+'</title><style>body{font-family:Arial,sans-serif;color:#111} .student{border:1px solid #999;padding:14px;margin:14px 0;page-break-inside:avoid}.ans{white-space:pre-wrap;background:#f4f4f4;padding:10px}</style></head><body><h1 style="text-align:center">'+escH(title)+'</h1><p style="text-align:center">Reliance English Secondary School | 4 Questions x 5 = 20 Marks</p>'+list.map(r=>'<div class="student"><h2>Class '+BOARD_CLS+' — '+escH(r.section||'')+' | Roll '+r.roll+' — '+escH(r.name)+'</h2><p><b>Total: '+(r.total??r.m.reduce((a,b)=>a+b,0))+' / 20</b> | Date: '+escH(r.date||'')+' | Time: '+escH(r.time||'')+'</p>'+r.q.map((q,j)=>'<p><b>Q'+(j+1)+' ('+r.m[j]+'/5):</b> '+escH(q)+'</p><p class="ans">'+escH(r.a[j]||'(answer lekhena)')+'</p>').join('')+'</div>').join('')+'</body></html>';}
+function answersDoc(list,title){return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="UTF-8"><title>'+escH(title)+'</title><style>@page{size:A4 portrait;margin:15mm}body{font-family:Arial,sans-serif;color:#111} .student{border:1px solid #999;padding:14px;margin:14px 0;page-break-inside:avoid;page-break-after:always}.ans{white-space:pre-wrap;background:#f4f4f4;padding:10px}</style></head><body><h1 style="text-align:center">'+escH(title)+'</h1><p style="text-align:center">Reliance English Secondary School | 4 Questions x 5 = 20 Marks</p>'+list.map(r=>'<div class="student"><h2>Class '+BOARD_CLS+' — '+escH(r.section||'')+' | Roll '+r.roll+' — '+escH(r.name)+'</h2><p><b>Total: '+(r.total??r.m.reduce((a,b)=>a+b,0))+' / 20</b> | Date: '+escH(r.date||'')+' | Time: '+escH(r.time||'')+'</p>'+r.q.map((q,j)=>'<p><b>Q'+(j+1)+' ('+r.m[j]+'/5):</b> '+escH(q)+'</p><p class="ans">'+escH(r.a[j]||'(answer lekhena)')+'</p>').join('')+'</div>').join('')+'</body></html>';}
 function downloadLocalWord(){if(!teacherUnlocked){alert('🔒 Teacher password login gara pahila');return;}const list=preserveSnapshot();if(!list.length){alert('Yo device ma purano/local result chhaina. Jun device ma test gareko thiyo, tyahi device ma site khola.');return;}downloadBlob('\ufeff'+answersDoc(list,'Class '+BOARD_CLS+' Board Test — Local Student Answers & Marks'),'application/msword','Class'+BOARD_CLS+'-Board-Test-Answers-Marks.doc');}
 function downloadLocalBackup(){if(!teacherUnlocked){alert('🔒 Teacher password login gara pahila');return;}const list=preserveSnapshot();if(!list.length){alert('Yo device ma purano/local result chhaina.');return;}downloadBlob(JSON.stringify({class:BOARD_CLS,exportedAt:new Date().toISOString(),entries:list},null,2),'application/json','Class'+BOARD_CLS+'-Board-Test-Backup.json');}
 function printLocalPdf(){if(!teacherUnlocked){alert('🔒 Teacher password login gara pahila');return;}const list=preserveSnapshot();if(!list.length){alert('Yo device ma purano/local result chhaina.');return;}const w=window.open('','_blank');if(!w){alert('Popup allow gara hai');return;}w.document.write('<!DOCTYPE html>'+answersDoc(list,'Class '+BOARD_CLS+' Board Test — Local Student Answers & Marks').replace('</body>','<p style="text-align:center"><button onclick="window.print()">Print / Save as PDF</button></p></body>'));w.document.close();w.focus();}
