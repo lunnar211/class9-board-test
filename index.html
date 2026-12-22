@@ -32,6 +32,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid 
 <div class="roll" id="rollBox"></div>
 <p class="small">Name type garne bittikai Roll Number auto aauchha. List ma name chhaina bhane naya sequential roll auto banchha.</p>
 <button onclick="startTest()">▶ Start Test (4 Questions)</button>
+<button class="alt" onclick="downloadExcel()">⬇ Download Excel Anytime</button>
+<h3>Students Queue — kunai pani student lai kunai pani order ma bolauna click gara</h3>
+<div id="queue"></div>
 </div>
 
 <div class="card hide" id="testCard">
@@ -44,7 +47,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid 
 
 <section id="teacher" class="hide">
 <div class="card">
-<h2>Class List (Roll auto-recognize ko lagi)</h2>
+<h2>Add Students One by One</h2>
+<label>Student Name</label><input id="newName" placeholder="Student name lekha" onkeydown="if(event.key==='Enter')addStudent()">
+<label>Roll Number (auto)</label><input id="newRoll" type="number" min="1">
+<button onclick="addStudent()">➕ Add Student</button>
+<button class="alt" onclick="downloadExcel()">⬇ Download Excel Anytime</button>
+<div id="teacherQueue" style="margin-top:10px"></div>
+<hr><h2>Class List Import (dherai ekkai choti)</h2>
 <p class="small">Ek line ma ek student: <b>Roll, Name</b> &nbsp;wa&nbsp; <b>Name</b> matra (roll auto 1,2,3...). Paste garera Save gara.</p>
 <textarea id="classList" rows="8" placeholder="1, Ram Kumar Sharma&#10;2, Sita Devi&#10;Hari Prasad"></textarea>
 <button onclick="saveClassList()">💾 Save Class List</button>
@@ -109,6 +118,31 @@ function refreshNames(){$('nameList').innerHTML=students.map(s=>`<option value="
 function showTab(t){$('student').classList.toggle('hide',t!=='student');$('teacher').classList.toggle('hide',t!=='teacher');
  $('tabStudent').classList.toggle('on',t==='student');$('tabTeacher').classList.toggle('on',t==='teacher');if(t==='teacher')renderResults();}
 
+
+function doneRolls(){return new Set(results.map(r=>r.roll));}
+function renderQueue(){
+ const done=doneRolls();
+ const chip=s=>`<button class="${done.has(s.roll)?'alt':''}" style="margin:4px" onclick="callStudent(${s.roll})">${done.has(s.roll)?'✅':'⏳'} Roll ${s.roll} — ${s.name}</button>`;
+ $('queue').innerHTML=students.length?students.map(chip).join(''):'<p class="small">Teacher tab bata students one by one add gara, wa name type gara.</p>';
+ const tq=$('teacherQueue');if(tq)tq.innerHTML=students.map(s=>`<div style="padding:6px;border-bottom:1px solid #eee"><b>Roll ${s.roll}</b> — ${s.name} ${done.has(s.roll)?'✅ Done':'⏳ Pending'} <button style="padding:3px 10px" onclick="callStudent(${s.roll})">📣 Call</button> <button class="warn" style="padding:3px 10px" onclick="delStudent(${s.roll})">✕</button></div>`).join('');
+ const nr=$('newRoll');if(nr&&document.activeElement!==nr)nr.value=students.length?Math.max(...students.map(s=>+s.roll||0))+1:1;
+}
+function addStudent(){
+ const name=$('newName').value.trim();if(!name){alert('Name lekha');return;}
+ let roll=+$('newRoll').value||(students.length?Math.max(...students.map(s=>+s.roll||0))+1:1);
+ if(students.some(s=>s.roll===roll))roll=Math.max(...students.map(s=>+s.roll||0))+1;
+ students.push({roll,name});students.sort((a,b)=>a.roll-b.roll);saveAll();refreshNames();renderQueue();
+ $('newName').value='';$('newName').focus();
+}
+function delStudent(roll){if(confirm('Roll '+roll+' delete garne?')){students=students.filter(s=>s.roll!==roll);saveAll();refreshNames();renderQueue();}}
+function callStudent(roll){
+ const s=students.find(x=>x.roll===roll);if(!s)return;
+ showTab('student');$('doneCard').classList.add('hide');$('testCard').classList.add('hide');$('startCard').classList.remove('hide');
+ $('stuName').value=s.name;recognize();window.scrollTo(0,0);
+}
+function nextPending(){
+ const done=doneRolls();return students.find(s=>!done.has(s.roll))||null;
+}
 function recognize(){
  const name=$('stuName').value.trim(),box=$('rollBox');
  if(!name){box.style.display='none';return null;}
@@ -125,7 +159,7 @@ function saveClassList(){
  lines.forEach(l=>{const m=l.match(/^(\d+)\s*[,.\-)]\s*(.+)$/);
    if(m){out.push({roll:+m[1],name:m[2].trim()});auto=Math.max(auto,+m[1]+1);}
    else out.push({roll:auto++,name:l});});
- students=out;saveAll();refreshNames();$('listMsg').textContent=' Saved '+students.length+' students ✔';
+ students=out;saveAll();refreshNames();$('listMsg').textContent=' Saved '+students.length+' students ✔';renderQueue();
 }
 function startTest(){
  const name=$('stuName').value.trim();if(!name){alert('Pahila name lekha');return;}
@@ -152,16 +186,24 @@ function submitTest(){
  const total=marks.reduce((a,b)=>a+b,0);
  const rec={roll:current.roll,name:current.name,date:new Date().toLocaleString(),
    q:current.qs.map(x=>x.q),a:answers,m:marks,total,time:Math.floor(seconds/60)+'m '+(seconds%60)+'s'};
- results.push(rec);saveAll();
+ results.push(rec);saveAll();renderQueue();
  $('testCard').classList.add('hide');$('doneCard').classList.remove('hide');
  $('doneCard').innerHTML=`<h2>✅ Submitted!</h2><p><b>Roll ${rec.roll} — ${rec.name}</b></p>
  <p>Auto-check marks: Q1 ${marks[0]}/5, Q2 ${marks[1]}/5, Q3 ${marks[2]}/5, Q4 ${marks[3]}/5</p>
  <p style="font-size:22px"><b>Total: ${total} / 20</b></p>
  <p class="small">Final marks teacher le check garera change garna sakchha. Result save bhayo ✔</p>
- <button onclick="nextStudent()">Next Student</button>`;
+ <button onclick="nextStudent()">▶ Next Student (auto)</button>
+ <button class="alt" onclick="downloadExcel()">⬇ Download Excel Now</button>
+ <p class="small">${nextPending()?'Next in order: Roll '+nextPending().roll+' — '+nextPending().name:'Sabai students sakiyo 🎉 Excel download gara.'}</p>`;
  current=null;
 }
-function nextStudent(){$('doneCard').classList.add('hide');$('startCard').classList.remove('hide');$('stuName').value='';$('rollBox').style.display='none';$('stuName').focus();}
+function nextStudent(){
+ $('doneCard').classList.add('hide');$('startCard').classList.remove('hide');
+ const nxt=nextPending();
+ if(nxt){$('stuName').value=nxt.name;recognize();}
+ else{$('stuName').value='';$('rollBox').style.display='none';}
+ renderQueue();window.scrollTo(0,0);
+}
 function renderResults(){
  const t=$('resTable');
  if(!results.length){t.innerHTML='<tr><td>No result yet. Student test sakepachhi yaha aauchha.</td></tr>';return;}
@@ -194,5 +236,5 @@ function downloadCSV(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
  a.download='Class9-Board-Test-Results.csv';a.click();
 }
-refreshNames();
+refreshNames();renderQueue();
 </script></body></html>
