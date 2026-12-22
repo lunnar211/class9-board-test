@@ -30,7 +30,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid 
 <input id="stuName" list="nameList" placeholder="e.g. Ram Kumar Sharma" autocomplete="off" oninput="recognize()">
 <datalist id="nameList"></datalist>
 <div class="roll" id="rollBox"></div>
-<p class="small">Name type garne bittikai Roll Number auto aauchha. List ma name chhaina bhane naya sequential roll auto banchha.</p>
+<p class="small">Class 9 ka 38 students Roll 1–38 order ma preload chhan. Name type garne bittikai correct Roll Number auto aauchha.</p>
 <button onclick="startTest()">▶ Start Test (4 Questions)</button>
 <button class="alt" onclick="downloadExcel()">⬇ Download Excel Anytime</button>
 <h3>Students Queue — kunai pani student lai kunai pani order ma bolauna click gara</h3>
@@ -107,13 +107,47 @@ const BANK=[
 {ch:"Ch 7 Python",q:"Write a Python program to print even numbers from 2 to 20 using a loop.",k:["for","range","print","even","2","20","step","loop"]}
 ];
 const $=id=>document.getElementById(id);
-const norm=s=>s.toLowerCase().replace(/\s+/g,' ').trim();
+const norm=s=>String(s||'').toLowerCase().replace(/\s+/g,' ').trim();
+// Confirmed by Dipesh: this name order is Roll 1-38.
+const DEFAULT_STUDENTS=[
+'Aayushi Shah','Abhayeka Shrestha','Abhijit Rajbansi','Abinap Rai','Angchhahang Rai',
+'Anuska Bhattarai','Astha Rai','Beijing Rai','Chandra Kumar Shres…','David B.K.',
+'Dinesh Niroula','Dipchan Karki','Himali Magar','Jasmin Rai (a)','Jasmin Rai (b)',
+'Jastin Rijal','Khushi Basnet','Lapsan Lawati','Myarisha Magar','Ojaswi Dhakal',
+'Pratigya Rai','Pronisha Shrestha','Riddhi Limbu','Rishab Bhandari','Riwen Rai',
+'Rohan Shrestha (a)','Rohan Shrestha (b)','Rojina Dahal','Sewang Rai','Shiksha Kafle',
+'Sidhant Rai','Sima Rana Magar','Sneha Limbu','Somiya Adhikari','Soniya Phiyak',
+'Sudikshya Bardewa','Sumnima Rai','Yogesh Dewan'
+].map((name,i)=>({roll:i+1,name}));
+const byRoll=(a,b)=>(+a.roll||0)-(+b.roll||0);
 let students=JSON.parse(localStorage.getItem('c9_students')||'[]'); // {roll,name}
 let results=JSON.parse(localStorage.getItem('c9_results')||'[]');
 let current=null,timerInt=null,seconds=0;
 
-function saveAll(){localStorage.setItem('c9_students',JSON.stringify(students));localStorage.setItem('c9_results',JSON.stringify(results));}
-function refreshNames(){$('nameList').innerHTML=students.map(s=>`<option value="${s.name}">`).join('');
+function migrateRolls(){
+ const canonical=new Map(DEFAULT_STUDENTS.map(s=>[norm(s.name),s]));
+ const merged=new Map(DEFAULT_STUDENTS.map(s=>[norm(s.name),{...s}]));
+ let nextRoll=DEFAULT_STUDENTS.length+1;
+ // Keep any extra students already saved, without letting them take a confirmed Roll 1-38.
+ for(const s of students){
+  const key=norm(s.name); if(!key||merged.has(key))continue;
+  let roll=+s.roll||nextRoll;
+  if(roll<=DEFAULT_STUDENTS.length||[...merged.values()].some(x=>x.roll===roll))roll=nextRoll;
+  merged.set(key,{roll,name:String(s.name).trim()}); nextRoll=Math.max(nextRoll,roll+1);
+ }
+ students=[...merged.values()].sort(byRoll);
+ // Correct saved results by student name; never delete a result during migration.
+ results=results.map(r=>{
+  const found=canonical.get(norm(r.name))||students.find(s=>norm(s.name)===norm(r.name));
+  return found?{...r,roll:found.roll,name:found.name}:r;
+ }).sort(byRoll);
+ localStorage.setItem('c9_roll_migration_v2','1');
+}
+if(localStorage.getItem('c9_roll_migration_v2')!=='1')migrateRolls();
+students.sort(byRoll);results.sort(byRoll);
+
+function saveAll(){students.sort(byRoll);results.sort(byRoll);localStorage.setItem('c9_students',JSON.stringify(students));localStorage.setItem('c9_results',JSON.stringify(results));}
+function refreshNames(){students.sort(byRoll);$('nameList').innerHTML=students.map(s=>`<option value="${s.name}">`).join('');
  $('classList').value=students.map(s=>s.roll+', '+s.name).join('\n');}
 function showTab(t){$('student').classList.toggle('hide',t!=='student');$('teacher').classList.toggle('hide',t!=='teacher');
  $('tabStudent').classList.toggle('on',t==='student');$('tabTeacher').classList.toggle('on',t==='teacher');if(t==='teacher')renderResults();}
@@ -121,6 +155,7 @@ function showTab(t){$('student').classList.toggle('hide',t!=='student');$('teach
 
 function doneRolls(){return new Set(results.map(r=>r.roll));}
 function renderQueue(){
+ students.sort(byRoll);
  const done=doneRolls();
  const chip=s=>`<button class="${done.has(s.roll)?'alt':''}" style="margin:4px" onclick="callStudent(${s.roll})">${done.has(s.roll)?'✅':'⏳'} Roll ${s.roll} — ${s.name}</button>`;
  $('queue').innerHTML=students.length?students.map(chip).join(''):'<p class="small">Teacher tab bata students one by one add gara, wa name type gara.</p>';
@@ -129,9 +164,11 @@ function renderQueue(){
 }
 function addStudent(){
  const name=$('newName').value.trim();if(!name){alert('Name lekha');return;}
+ const existing=students.find(s=>norm(s.name)===norm(name));
+ if(existing){alert(existing.name+' already Roll '+existing.roll+' ma chha');$('newName').value='';return;}
  let roll=+$('newRoll').value||(students.length?Math.max(...students.map(s=>+s.roll||0))+1:1);
  if(students.some(s=>s.roll===roll))roll=Math.max(...students.map(s=>+s.roll||0))+1;
- students.push({roll,name});students.sort((a,b)=>a.roll-b.roll);saveAll();refreshNames();renderQueue();
+ students.push({roll,name});students.sort(byRoll);saveAll();refreshNames();renderQueue();
  $('newName').value='';$('newName').focus();
 }
 function delStudent(roll){if(confirm('Roll '+roll+' delete garne?')){students=students.filter(s=>s.roll!==roll);saveAll();refreshNames();renderQueue();}}
@@ -159,7 +196,7 @@ function saveClassList(){
  lines.forEach(l=>{const m=l.match(/^(\d+)\s*[,.\-)]\s*(.+)$/);
    if(m){out.push({roll:+m[1],name:m[2].trim()});auto=Math.max(auto,+m[1]+1);}
    else out.push({roll:auto++,name:l});});
- students=out;saveAll();refreshNames();$('listMsg').textContent=' Saved '+students.length+' students ✔';renderQueue();
+ students=out.sort(byRoll);saveAll();refreshNames();$('listMsg').textContent=' Saved '+students.length+' students ✔';renderQueue();
 }
 function startTest(){
  const name=$('stuName').value.trim();if(!name){alert('Pahila name lekha');return;}
@@ -205,6 +242,7 @@ function nextStudent(){
  renderQueue();window.scrollTo(0,0);
 }
 function renderResults(){
+ results.sort(byRoll);
  const t=$('resTable');
  if(!results.length){t.innerHTML='<tr><td>No result yet. Student test sakepachhi yaha aauchha.</td></tr>';return;}
  t.innerHTML='<tr><th>S.N.</th><th>Roll</th><th>Name</th><th>Q1/5</th><th>Q2/5</th><th>Q3/5</th><th>Q4/5</th><th>Total/20</th><th>Date</th><th></th></tr>'+
@@ -215,7 +253,7 @@ function renderResults(){
 function editMark(i,j,v){results[i].m[j]=Math.max(0,Math.min(5,+v||0));results[i].total=results[i].m.reduce((a,b)=>a+b,0);saveAll();renderResults();}
 function delResult(i){if(confirm('Yo result delete garne?')){results.splice(i,1);saveAll();renderResults();}}
 function clearResults(){if(confirm('Sabai result delete garne? Excel download gareko chha?')){results=[];saveAll();renderResults();}}
-function rows(){return results.map((r,i)=>({'S.N.':i+1,'Roll Number':r.roll,'Student Name':r.name,
+function rows(){return [...results].sort(byRoll).map((r,i)=>({'S.N.':i+1,'Roll Number':r.roll,'Student Name':r.name,
  'Q1 Question':r.q[0],'Q1 Answer':r.a[0],'Q1 Marks (5)':r.m[0],
  'Q2 Question':r.q[1],'Q2 Answer':r.a[1],'Q2 Marks (5)':r.m[1],
  'Q3 Question':r.q[2],'Q3 Answer':r.a[2],'Q3 Marks (5)':r.m[2],
@@ -236,5 +274,5 @@ function downloadCSV(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
  a.download='Class9-Board-Test-Results.csv';a.click();
 }
-refreshNames();renderQueue();
+saveAll();refreshNames();renderQueue();
 </script></body></html>
