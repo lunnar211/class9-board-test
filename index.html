@@ -49,9 +49,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid 
 <div class="card" id="centralCard" style="border:2px solid #b45309">
 <h2>☁️ Central Database — Sabai Student ko Answer + Marks (Teacher Only)</h2>
 <p class="small">Student le jun device bata submit gare pani answer + marks <b>central database</b> ma save huncha. Teacher login garera yaha bata sabai herna, marks change garna, <b>Excel download</b> ra <b>Print / PDF</b> garna milchha. Login password project portal kai admin password ho.</p>
-<label>Teacher Email</label><input id="boardEmail" value="karkimadan48@gmail.com">
-<label>Teacher Password</label><input id="boardPw" type="password" placeholder="Admin password lekha" onkeydown="if(event.key==='Enter')boardLogin()">
-<button onclick="boardLogin()">🔐 Login &amp; Load Central Results</button>
+<div id="boardLoginForm"><label>Teacher Email (fixed — only teacher)</label><input id="boardEmail" value="karkimadan48@gmail.com" readonly autocomplete="username">
+<label>Teacher Password</label><input id="boardPw" type="password" placeholder="Admin password lekha" autocomplete="current-password" onkeydown="if(event.key==='Enter')boardLogin()">
+<p class="small">🔐 Only <b>karkimadan48@gmail.com</b> + teacher password le login huncha. Login bhayepachhi yo device ma <b>30 din auto-save</b> huncha (password save hudaina, secure session matra) — Class 7/8/9 sabai ma eutai login. Shared/student device ma Logout gara hai.</p>
+<button onclick="boardLogin()">🔐 Login &amp; Load Central Results</button></div><p class="small hide" id="boardLoggedIn">✅ <b>karkimadan48@gmail.com</b> bata login bhako chha — auto-save ON.</p>
 <button class="warn hide" id="boardLogout" onclick="boardLogout()">🚪 Logout</button>
 <div id="centralTools" class="hide">
 <button class="alt" onclick="loadCentral()">🔄 Refresh Central</button>
@@ -172,7 +173,7 @@ function saveAll(){students.sort(byRoll);results.sort(byRoll);localStorage.setIt
 function refreshNames(){students.sort(byRoll);$('nameList').innerHTML=students.map(s=>`<option value="${s.name}">`).join('');
  $('classList').value=students.map(s=>s.roll+', '+s.name).join('\n');}
 function showTab(t){$('student').classList.toggle('hide',t!=='student');$('teacher').classList.toggle('hide',t!=='teacher');
- $('tabStudent').classList.toggle('on',t==='student');$('tabTeacher').classList.toggle('on',t==='teacher');if(t==='teacher')renderResults();}
+ $('tabStudent').classList.toggle('on',t==='student');$('tabTeacher').classList.toggle('on',t==='teacher');if(t==='teacher'){renderResults();restoreTeacherSession();}}
 
 
 function doneRolls(){return new Set([...results.map(r=>r.roll),...(typeof centralDoneKeys!=='undefined'?[...centralDoneKeys]:[]).filter(k=>k.startsWith('Nagarkoti|')).map(k=>+k.split('|')[1])]);}
@@ -345,23 +346,37 @@ async function refreshCentralStatus(){try{const[s,j]=await boardFetch('/portal/b
 async function initCentral(){await flushPending();await importLocalResults();
  try{const secs=['Nagarkoti'];for(const section of secs){const[s,j]=await boardFetch('/portal/board/status?cls='+BOARD_CLS+'&section='+encodeURIComponent(section));
   if(s===200&&j.ok)(j.doneRolls||[]).forEach(r=>centralDoneKeys.add(section+'|'+r));}renderQueue();}catch(e){}}
-function setTeacherUnlocked(v){teacherUnlocked=v;document.querySelectorAll('.teacherOnly').forEach(e=>e.classList.toggle('hide',!v));const ct=$('centralTools');if(ct)ct.classList.toggle('hide',!v);const lo=$('boardLogout');if(lo)lo.classList.toggle('hide',!v);if(v&&typeof renderResults==='function')renderResults();}
-async function boardLogout(){const tok=sessionStorage.getItem('board_token');sessionStorage.removeItem('board_token');centralEntries=[];renderCentral();setTeacherUnlocked(false);centralMsg('🔒 Logout bhayo. Results/marks feri lock bhayo.');try{if(tok)await boardFetch('/portal/admin/logout',{method:'POST',headers:{Authorization:'Bearer '+tok}});}catch(e){}}
+const TEACHER_EMAIL='karkimadan48@gmail.com';
+function teacherToken(){try{let t=localStorage.getItem('teacher_admin_token');if(!t){t=teacherToken();if(t)localStorage.setItem('teacher_admin_token',t);}return t||'';}catch(e){try{return teacherToken()||'';}catch(_){return '';}}}
+function saveTeacherToken(t){try{localStorage.setItem('teacher_admin_token',t);}catch(e){}try{sessionStorage.setItem('board_token',t);}catch(e){}}
+function clearTeacherToken(){try{localStorage.removeItem('teacher_admin_token');}catch(e){}try{clearTeacherToken();}catch(e){}}
+let teacherRestoreTried=false;
+async function restoreTeacherSession(){if(teacherRestoreTried||teacherUnlocked)return;teacherRestoreTried=true;const tok=teacherToken();if(!tok)return;
+ centralMsg('🔐 Saved teacher login check gardai... server suteko bhaye parkha hai.');
+ try{const c=new AbortController();const tm=setTimeout(()=>c.abort(),60000);
+  const r=await fetch(BOARD_API+'/portal/admin/session',{headers:{Authorization:'Bearer '+tok},signal:c.signal,cache:'no-store'});clearTimeout(tm);
+  let j={};try{j=await r.json();}catch(e){}
+  if(r.status===200&&j.ok&&j.email===TEACHER_EMAIL){setTeacherUnlocked(true);await loadCentral();return;}
+  if(r.status===401){clearTeacherToken();setTeacherUnlocked(false);centralMsg('🔒 Saved login sakiyo — teacher password halera feri login gara.');return;}
+  centralMsg('⚠️ Saved login check bhayena ('+(j.error||r.status)+') — Refresh Central thicha wa feri login gara.');
+ }catch(e){centralMsg('⚠️ Server pugena — saved login yahi device ma chha, net/server aayepachhi Teacher tab feri khola.');}}
+function setTeacherUnlocked(v){teacherUnlocked=v;document.querySelectorAll('.teacherOnly').forEach(e=>e.classList.toggle('hide',!v));const ct=$('centralTools');if(ct)ct.classList.toggle('hide',!v);const lo=$('boardLogout');if(lo)lo.classList.toggle('hide',!v);const lf=$('boardLoginForm');if(lf)lf.classList.toggle('hide',v);const li=$('boardLoggedIn');if(li)li.classList.toggle('hide',!v);if(v&&typeof renderResults==='function')renderResults();}
+async function boardLogout(){const tok=teacherToken();clearTeacherToken();centralEntries=[];renderCentral();teacherRestoreTried=true;setTeacherUnlocked(false);centralMsg('🔒 Logout bhayo. Results/marks feri lock bhayo.');try{if(tok)await boardFetch('/portal/admin/logout',{method:'POST',headers:{Authorization:'Bearer '+tok}});}catch(e){}}
 async function boardLogin(){
- const email=$('boardEmail').value.trim(),pw=$('boardPw').value;
+ const email=TEACHER_EMAIL,pw=$('boardPw').value;
  if(!pw){alert('Password lekha');return;}
  centralMsg('☁️ Login gardai... server suteko bhaye 30-60 sec lagna sakchha, parkha hai.');
  try{const[s,j]=await boardFetch('/portal/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
   if(s!==200||!j.token){centralMsg(j.error==='wrong_password'?'❌ Password milena, feri try gara.':j.error==='only_teacher_email'?'❌ Yo email teacher ko hoina.':'❌ Login bhayena: '+(j.error||s));return;}
-  sessionStorage.setItem('board_token',j.token);$('boardPw').value='';setTeacherUnlocked(true);await loadCentral();}
+  saveTeacherToken(j.token);$('boardPw').value='';setTeacherUnlocked(true);await loadCentral();}
  catch(e){centralMsg('❌ Server pugena, feri try gara.');}
 }
 async function loadCentral(){
- const tok=sessionStorage.getItem('board_token');
+ const tok=teacherToken();
  if(!tok){centralMsg('Pahila teacher login gara hai.');return;}
  centralMsg('☁️ Central result load gardai...');
  try{const[s,j]=await boardFetch('/portal/admin/board/entries?cls='+BOARD_CLS,{headers:{Authorization:'Bearer '+tok}});
-  if(s===401){sessionStorage.removeItem('board_token');setTeacherUnlocked(false);centralMsg('❌ Login sakiyo, feri login gara.');return;}
+  if(s===401){clearTeacherToken();setTeacherUnlocked(false);centralMsg('❌ Login sakiyo, feri login gara.');return;}
   if(s!==200||!j.ok){centralMsg('❌ Load bhayena: '+(j.error||s));return;}
   centralEntries=j.entries||[];centralEntries.forEach(e=>centralDoneKeys.add(e.section+'|'+e.roll));
   renderCentral();renderQueue();
@@ -380,7 +395,7 @@ function renderCentral(){
   r.q.map((q,j)=>'<p><b>Q'+(j+1)+' ('+r.m[j]+'/5):</b> '+escH(q)+'</p><p style="background:#f8fafc;padding:10px;border-radius:8px;white-space:pre-wrap">'+escH(r.a[j]||'(answer lekhena)')+'</p>').join('')+'</details>').join('');
 }
 async function editCentralMark(id,j,v){
- const tok=sessionStorage.getItem('board_token');if(!tok)return;
+ const tok=teacherToken();if(!tok)return;
  try{const[s,r]=await boardFetch('/portal/admin/board/update-marks',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({id,j,value:+v||0})});
   if(s===200&&r.ok){const e=centralEntries.find(x=>x.id===id);if(e){e.m=r.entry.m;e.total=r.entry.total;}renderCentral();centralMsg('✅ Marks central ma save bhayo.');}
   else centralMsg('❌ Marks save bhayena: '+(r.error||s));}
@@ -388,7 +403,7 @@ async function editCentralMark(id,j,v){
 }
 async function delCentral(id){
  if(!confirm('Yo central submission delete garne?'))return;
- const tok=sessionStorage.getItem('board_token');if(!tok)return;
+ const tok=teacherToken();if(!tok)return;
  try{const[s,r]=await boardFetch('/portal/admin/board/delete',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({id})});
   if(s===200){centralEntries=centralEntries.filter(x=>x.id!==id);renderCentral();centralMsg('🗑 Central submission delete bhayo.');}}
  catch(e){centralMsg('❌ Server pugena.');}
@@ -433,6 +448,6 @@ function downloadCentralWord(){if(!teacherUnlocked){alert('🔒 Teacher password
 preserveSnapshot();
 
 window.addEventListener('online',flushPending);
-setTimeout(initCentral,600);
+setTimeout(initCentral,600);setTimeout(restoreTeacherSession,900);
 
 </script></body></html>
