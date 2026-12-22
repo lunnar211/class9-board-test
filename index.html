@@ -139,8 +139,8 @@ const DEFAULT_STUDENTS=[
 'Sudikshya Bardewa','Sumnima Rai','Yogesh Dewan'
 ].map((name,i)=>({roll:i+1,name}));
 const byRoll=(a,b)=>(+a.roll||0)-(+b.roll||0);
-let students=JSON.parse(localStorage.getItem('c9_students')||'[]'); // {roll,name}
-let results=JSON.parse(localStorage.getItem('c9_results')||'[]');
+let students=[];try{students=JSON.parse(localStorage.getItem('c9_students')||'[]');if(!Array.isArray(students))students=[];}catch(e){students=[];} // {roll,name}
+let results=[];try{results=JSON.parse(localStorage.getItem('c9_results')||'[]');if(!Array.isArray(results))results=[];}catch(e){results=[];}
 let current=null,timerInt=null,seconds=0;
 
 function migrateRolls(){
@@ -162,7 +162,7 @@ function migrateRolls(){
  }).sort(byRoll);
  localStorage.setItem('c9_roll_migration_v2','1');
 }
-if(localStorage.getItem('c9_roll_migration_v2')!=='1')migrateRolls();
+migrateRolls(); // always restore default names, keep extras/results
 students.sort(byRoll);results.sort(byRoll);
 
 function saveAll(){students.sort(byRoll);results.sort(byRoll);localStorage.setItem('c9_students',JSON.stringify(students));localStorage.setItem('c9_results',JSON.stringify(results));}
